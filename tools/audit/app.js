@@ -1172,7 +1172,7 @@
   }
 
   /* Метрика — только при согласии, которое уже дано на основном сайте. */
-  function initMetrika() {
+  function initMetrika() { return; /* запуск Метрики перенесён в общий скрипт согласия в index.html */
     try {
       if (localStorage.getItem('cc_ym') !== '1') return;
       (function (m, e, t, r, i, k, a) {

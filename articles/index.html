@@ -85,17 +85,23 @@
     <div class="foot-links">
       <a href="/">На главную</a>
       <a href="/tools/audit/">Самодиагностика</a>
-      <a href="https://t.me/adnagulov" target="_blank" rel="noopener">Написать в Telegram</a> <a href="https://t.me/adnagulovtg" target="_blank" rel="noopener">Канал @adnagulovtg</a>
+      <a href="https://t.me/adnagulov" target="_blank" rel="noopener">Написать в Telegram</a> <a href="https://t.me/adnagulovtg" target="_blank" rel="noopener">Канал @adnagulovtg</a> <a href="#" id="ccset">Настройки cookie</a>
     </div>
   </div>
 </footer>
 
+<div id="cc" role="dialog" aria-label="Настройки cookie" hidden><div>Сайт использует cookie и «Яндекс Метрику», чтобы считать посещения. Метрика включится только с вашего согласия. Подробнее — в <a href="/#privacy">политике</a>.</div><div class="row"><button class="y" id="ccy" type="button">Принять</button><button id="ccn" type="button">Отказаться</button></div></div>
+<style>#cc{position:fixed;left:12px;right:12px;bottom:16px;z-index:50;max-width:560px;margin:0 auto;background:#111418;color:#F3F0E8;border:1px solid #2A2F36;border-radius:14px;padding:14px 16px;font:400 13.5px/1.45 Manrope,system-ui,Arial,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)}#cc[hidden]{display:none}#cc .row{display:flex;gap:10px;margin-top:10px}#cc button{font:700 14px Manrope,system-ui,sans-serif;border-radius:10px;padding:9px 16px;border:1.5px solid #F3F0E8;background:transparent;color:#F3F0E8;cursor:pointer}#cc button.y{background:#FF5B1F;border-color:#FF5B1F;color:#111418}#cc a{color:#FF5B1F}@media(min-width:720px){#cc{left:auto;right:20px;bottom:20px;margin:0}}</style>
 <script>
-(function(){try{if(localStorage.getItem('cc_ym')!=='1')return;var ID=114235901;
-(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();
-for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r)return}
-k=e.createElement(t);a=e.getElementsByTagName(t)[0];k.async=1;k.src=r;a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id='+ID,'ym');
-window.ym(ID,'init',{ssr:true,webvisor:true,clickmap:true,accurateTrackBounce:true,trackLinks:true});}catch(e){}})();
+(function(){var ID=114235901,K="cc_ym",box=document.getElementById("cc");
+function get(){try{return localStorage.getItem(K)}catch(e){return null}}
+function set(v){try{localStorage.setItem(K,v)}catch(e){}}
+function load(){if(window.__ymL)return;window.__ymL=1;(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js?id="+ID,"ym");ym(ID,"init",{ssr:true,webvisor:true,clickmap:true,ecommerce:"dataLayer",referrer:document.referrer,url:location.href,accurateTrackBounce:true,trackLinks:true})}
+var v=get();if(v==="1")load();else if(v===null)box.hidden=false;
+document.getElementById("ccy").onclick=function(){set("1");box.hidden=true;load()};
+document.getElementById("ccn").onclick=function(){set("0");box.hidden=true};
+var s=document.getElementById("ccset");if(s)s.onclick=function(e){e.preventDefault();try{localStorage.removeItem(K)}catch(x){}box.hidden=false};
+})();
 </script>
 </body>
 </html>
