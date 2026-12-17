@@ -1,0 +1,34 @@
+<!-- НАВИГАЦИЯ ПО РАЗДЕЛАМ — вставить в index.html сразу после <body> -->
+
+<nav class="topnav" aria-label="Основная навигация">
+  <div class="topnav-in">
+    <a class="topnav-brand" href="/">
+      <span class="topnav-mark">ВА</span>
+      <span class="topnav-name">Винер Аднагулов<b>трекер коммерции</b></span>
+    </a>
+    <div class="topnav-links">
+      <a href="/articles/">Статьи</a>
+      <a href="/tools/audit/">Самодиагностика</a>
+      <a href="#contact" class="topnav-cta">Разбор</a>
+    </div>
+  </div>
+</nav>
+
+<style>
+  .topnav{background:#111418;color:#F3F0E8;border-bottom:1px solid #2A2F36}
+  .topnav-in{max-width:1040px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .topnav-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#F3F0E8}
+  .topnav-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#F3F0E8;color:#111418;font-family:Unbounded,system-ui,sans-serif;font-weight:800;font-size:10px;letter-spacing:.02em}
+  .topnav-name{display:flex;flex-direction:column;line-height:1.15;font-family:Manrope,system-ui,sans-serif;font-size:14px;font-weight:700}
+  .topnav-name b{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#A9ABA8}
+  .topnav-links{display:flex;align-items:center;gap:18px;font-family:Manrope,system-ui,sans-serif;font-size:14px;font-weight:600}
+  .topnav-links a{color:#C9C6BE;text-decoration:none;transition:color .15s}
+  .topnav-links a:hover{color:#F3F0E8}
+  .topnav-cta{background:#FF5B1F;color:#111418!important;padding:8px 14px;border-radius:10px;font-weight:700}
+  .topnav-cta:hover{filter:brightness(1.06);color:#111418!important}
+  @media (max-width:640px){
+    .topnav-name b{display:none}
+    .topnav-links{gap:12px;font-size:13px}
+    .topnav-cta{padding:7px 11px}
+  }
+</style>

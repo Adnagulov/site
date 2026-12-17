@@ -1,12 +1,16 @@
-/* Самодиагностика отдела продаж — adnagulov.ru/tools/audit
-   Статический инструмент: расчёт только в браузере, без backend. */
+/* Самодиагностика коммерции — adnagulov.ru/tools/audit
+   Расчёт в браузере; ИИ-разбор — через backend (Yandex Cloud Function), если он подключён. */
 
 (function () {
   'use strict';
 
-  var STORE_ANSWERS = 'adn_audit_answers_v2';
-  var STORE_REVIEW = 'adn_audit_review_v2';
+  var STORE_ANSWERS = 'adn_audit_answers_v4';
+  var STORE_REVIEW = 'adn_audit_review_v4';
   var COUNTER_ID = 114235901;
+  // URL функции Yandex Cloud (после деплоя backend). Если пусто — блок ИИ-разбора скрыт.
+  // Пример: 'https://functions.yandexcloud.net/d4xxxxxxxxxxxx'
+  var AI_ENDPOINT = 'https://functions.yandexcloud.net/d4emm7arinajb6qv4cm7';
+  var AI_DEMO = !!(typeof window !== 'undefined' && window.__AI_DEMO);
 
   /* ------------------------------------------------------------------ */
   /* Данные диагностики                                                  */
@@ -16,10 +20,10 @@
     {
       key: 'metrics',
       n: '01',
-      title: 'Общие метрики и ответственность',
+      title: 'Метрики и ответственность в коммерции',
       short: 'метрики',
       verdict: {
-        ok: 'Показатели определены и сопоставимы: собственник и РОП говорят на одном языке, а цифра ведёт к конкретному решению.',
+        ok: 'Показатели определены и сопоставимы: собственник, коммерческий директор, РОП и маркетинг говорят на одном языке, а цифра ведёт к конкретному решению.',
         attn: 'Общие ориентиры есть, но связь между показателями и решениями требует проверки: часть цифр считается по-разному или обсуждается нерегулярно.',
         crit: 'Метрики не образуют системы: цифры есть, но каждый понимает их по-своему, а управленческое решение из показателя не следует.',
         unk: 'По этому направлению слишком мало ответов, чтобы делать вывод. Сначала нужно зафиксировать, что и как считается.'
@@ -28,22 +32,34 @@
     {
       key: 'rhythm',
       n: '02',
-      title: 'Ритм управления',
+      title: 'Ритм управления коммерцией',
       short: 'ритм управления',
       verdict: {
-        ok: 'Есть устойчивый управленческий цикл: регулярные встречи, one‑to‑one, фиксация договорённостей и контроль исполнения.',
+        ok: 'Есть устойчивый управленческий цикл в коммерции: регулярные встречи, one‑to‑one, фиксация договорённостей и контроль исполнения.',
         attn: 'Ритм существует, но держится на дисциплине отдельных людей: встречи нерегулярны, договорённости теряются, контроль возвращается от случая к случаю.',
         crit: 'Управление идёт в ручном режиме: встречи ситуативные, договорённости не фиксируются, предыдущие решения никто не проверяет.',
         unk: 'По этому направлению слишком мало ответов, чтобы делать вывод. Нужно проверить, как на самом деле устроен ритм встреч и контроля.'
       }
     },
     {
-      key: 'funnel',
+      key: 'marketing',
       n: '03',
-      title: 'Достоверность воронки',
+      title: 'Маркетинг и лидогенерация',
+      short: 'маркетинг и лидогенерация',
+      verdict: {
+        ok: 'Каналы лидогенерации известны, стоимость и качество лидов считаются, а маркетинг и продажи работают по общим критериям.',
+        attn: 'Лидогенерация есть, но экономика каналов и качество лидов видны частично: обратная связь между маркетингом и продажами нерегулярна.',
+        crit: 'Лидогенерация не управляется: неизвестно, откуда приходят лиды, сколько они стоят и какие из них доходят до сделки.',
+        unk: 'По этому направлению слишком мало ответов. Сначала нужно понять, откуда приходят лиды, сколько они стоят и как оценивается их качество.'
+      }
+    },
+    {
+      key: 'funnel',
+      n: '04',
+      title: 'Воронка: от лида до сделки',
       short: 'воронка',
       verdict: {
-        ok: 'Воронка разделена по процессам, критерии этапов едины, а данные пригодны для анализа и проверки выборки.',
+        ok: 'Путь от лидогенерации до сделки разделён по процессам, критерии этапов едины, а данные пригодны для анализа.',
         attn: 'Воронка в целом структурирована, но нужно проверить полноту учёта, единые критерии перехода и причины отказов.',
         crit: 'Данные воронки недостоверны: смешанные процессы и разные критерии этапов дают конверсию, на которую нельзя опираться в решениях.',
         unk: 'По этому направлению слишком мало ответов, чтобы делать вывод. Сначала нужно понять, что именно фиксируется в CRM.'
@@ -51,8 +67,8 @@
     },
     {
       key: 'base',
-      n: '04',
-      title: 'Клиентская база и маржа',
+      n: '05',
+      title: 'Работа с базой и маржа',
       short: 'база и маржа',
       verdict: {
         ok: 'Маржа, средний чек и повторные продажи видны в цифрах, база сегментирована, а возврат клиентов — управляемый процесс.',
@@ -66,15 +82,15 @@
   var QUESTIONS = [
     {
       b: 0,
-      text: 'Формулировки ключевых показателей РОПа и РОМа одинаковы с формулировками собственника ключевых показателей по этим руководителям?',
+      text: 'Ключевые показатели коммерческого блока — маркетинга, первичных продаж и работы с базой — одинаково понимаются собственником и руководителями этих направлений?',
       hint: 'Сравните ответы независимо друг от друга, не подсказывая формулировки.',
       options: [
         { v: 2, t: 'Да, называют одни и те же' },
         { v: 1, t: 'Примерно, но формулировки расходятся' },
         { v: 0, t: 'Нет, у каждого свой набор' }
       ],
-      action: 'Собственнику и РОПу независимо выписать по две главные цифры и сравнить формулировки. Расхождения зафиксировать и свести к одному определению.',
-      editor: '«Одинаково называют» — разговорная формулировка. Проверка честная только при независимом ответе: сначала РОП, потом собственник. Возможно, стоит вынести это в инструкцию к вопросу.'
+      action: 'Собственнику, коммерческому директору и руководителям маркетинга и продаж независимо выписать по две главные цифры и сравнить формулировки. Расхождения зафиксировать и свести к одному определению.',
+      editor: '«Одинаково понимаются» — проверка честная только при независимом ответе: сначала руководители направлений, потом собственник. Возможно, стоит вынести это в инструкцию к вопросу.'
     },
     {
       b: 0,
@@ -90,7 +106,7 @@
     },
     {
       b: 0,
-      text: 'Вы регулярно обсуждаете не только итоговую выручку и конверсию, но и действия команды, которые на них влияют?',
+      text: 'Вы регулярно обсуждаете не только итоговую выручку и конверсию, но и действия маркетинга, лидогенерации и продаж, которые на них влияют?',
       hint: 'Речь о причинно-следственной связи: какое действие привело к изменению цифры.',
       options: [
         { v: 2, t: 'Да, на каждой встрече' },
@@ -98,11 +114,11 @@
         { v: 0, t: 'Нет, обсуждаем только результат' }
       ],
       action: 'Ввести правило: на встрече разбирать не только результат, но и действие, которое на него повлияло. Один показатель — одно действие.',
-      editor: 'Самый широкий вопрос блока: «действия команды» каждый поймёт по-своему. Есть риск социально желаемого ответа.'
+      editor: 'Самый широкий вопрос блока: «действия маркетинга и продаж» каждый поймёт по-своему. Есть риск социально желаемого ответа.'
     },
     {
       b: 0,
-      text: 'Показатели собственника, РОПа и маркетинга можно сопоставить без ручного выяснения, почему цифры различаются?',
+      text: 'Показатели собственника, коммерческого директора, РОПа и маркетинга можно сопоставить без ручного выяснения, почему цифры различаются?',
       hint: 'Если у маркетинга 200 лидов, а у продаж 150 — ответ должен быть в системе, а не в переписке.',
       options: [
         { v: 2, t: 'Да, источники и логика совпадают' },
@@ -127,7 +143,7 @@
 
     {
       b: 1,
-      text: 'У РОПа есть регулярная еженедельная встреча со всей командой продаж?',
+      text: 'У руководителя продаж (РОПа) есть регулярная еженедельная встреча со всей командой продаж?',
       hint: 'Встреча проходит по расписанию, а не только когда возникла проблема.',
       options: [
         { v: 2, t: 'Да, по фиксированному расписанию' },
@@ -188,7 +204,67 @@
 
     {
       b: 2,
-      text: 'Сделки с разными процессами продаж учитываются отдельно?',
+      text: 'Вы знаете, откуда приходят лиды и какой вклад и стоимость у каждого канала?',
+      hint: 'Речь не об общем потоке, а о вкладе каналов: реклама, рекомендации, база, партнёры.',
+      options: [
+        { v: 2, t: 'Да, по каждому каналу видим объём и стоимость' },
+        { v: 1, t: 'Знаем каналы, но не считаем стоимость' },
+        { v: 0, t: 'Не знаем, откуда приходят лиды' }
+      ],
+      action: 'Свести лиды за месяц по каналам и посчитать стоимость лида по каждому. Оставить каналы, где стоимость и качество сходятся.',
+      editor: 'Ключевой вопрос для коммерческого директора: маркетинг без экономики канала превращается в отчёт по кликам.'
+    },
+    {
+      b: 2,
+      text: 'Вы считаете стоимость привлечения клиента и сравниваете её с маржой, которую он приносит?',
+      hint: 'В B2B стоимость привлечения включает не только рекламу, но и ФОТ маркетинга и продаж.',
+      options: [
+        { v: 2, t: 'Да, считаем UAC и сравниваем с маржой' },
+        { v: 1, t: 'Считаем рекламу, но не связываем с маржой' },
+        { v: 0, t: 'Считаем только расходы, без привязки к сделкам' }
+      ],
+      action: 'Посчитать UAC на сделку и сравнить с маржой с клиента; учесть ФОТ маркетинга и продаж. Ориентир — AMPU > UAC.',
+      editor: 'T-Bok: AMPU > UAC, ориентир 3x. В B2B важно включать ФОТ.'
+    },
+    {
+      b: 2,
+      text: 'Есть ли согласованные критерии квалификации лида и обратная связь от продаж к маркетингу по качеству лидов?',
+      hint: 'Например, еженедельная сверка: какие лиды дошли до встречи, а какие оказались нецелевыми.',
+      options: [
+        { v: 2, t: 'Да, критерии и регулярная обратная связь' },
+        { v: 1, t: 'Критерии есть, но обратная связь нерегулярна' },
+        { v: 0, t: 'Нет, каждый оценивает по-своему' }
+      ],
+      action: 'Зафиксировать критерии квалифицированного лида и ввести еженедельную сверку маркетинга и продаж по 10 лидам.',
+      editor: 'Без обратной связи маркетинг оптимизирует не те лиды.'
+    },
+    {
+      b: 2,
+      text: 'План по лидам и план по сделкам связаны между собой и закреплены за ответственными?',
+      hint: 'План по лидам должен выводиться из плана по сделкам: сделки / конверсия = нужные лиды.',
+      options: [
+        { v: 2, t: 'Да, план по лидам выводится из плана сделок' },
+        { v: 1, t: 'Планы есть, но не связаны' },
+        { v: 0, t: 'Планов по лидам нет' }
+      ],
+      action: 'Пересчитать план по лидам от плана по сделкам: сделки / конверсия = нужные лиды. Назначить ответственного за лидогенерацию.',
+      editor: 'Это связка коммерции: план по сделкам без плана по лидам не выполняется.'
+    },
+    {
+      b: 2,
+      text: 'Вы знаете, какой сегмент клиентов приносит основную маржу, и под него строится лидогенерация?',
+      hint: 'Сегмент — это не «все B2B», а группа клиентов с общей проблемой, циклом и экономикой.',
+      options: [
+        { v: 2, t: 'Да, сегмент и ценность явны, каналы под них' },
+        { v: 1, t: 'Сегмент знаем, но каналы не под него' },
+        { v: 0, t: 'Работаем со всеми подряд' }
+      ],
+      action: 'Выделить сегмент A по марже и проверить, какие каналы дают лиды из этого сегмента. Остальные каналы — проверить на экономику.',
+      editor: 'Маркетинг без сегмента размазывает бюджет. Связка с ценностным предложением.'
+    },
+    {
+      b: 3,
+      text: 'Лиды и сделки с разными процессами продаж учитываются отдельно?',
       hint: 'Например, тендеры не смешиваются с обычными B2B-продажами, если процессы существенно различаются.',
       options: [
         { v: 2, t: 'Да, по каждому процессу своя воронка' },
@@ -199,7 +275,7 @@
       editor: 'Ключевой для проектного B2B. Возможно, стоит привести примеры в подсказке: тендеры, госзакупки, повторные продажи.'
     },
     {
-      b: 2,
+      b: 3,
       text: 'Для этапов воронки есть единые критерии перехода?',
       hint: 'Менеджеры одинаково понимают, когда сделка действительно перешла на следующий этап.',
       options: [
@@ -211,7 +287,7 @@
       editor: 'Критерии перехода — фундамент достоверности воронки. Оставить.'
     },
     {
-      b: 2,
+      b: 3,
       text: 'В CRM фиксируются проигранные сделки и причины отказа, а не только перспективные возможности?',
       hint: 'Проверьте, не возникает ли выборочного учёта.',
       options: [
@@ -223,8 +299,8 @@
       editor: 'Сильный вопрос: большинство компаний не фиксирует отказы. Оставить.'
     },
     {
-      b: 2,
-      text: 'Вы можете проследить путь сделки от первого обращения до результата за выбранный период?',
+      b: 3,
+      text: 'Вы можете проследить путь сделки от первого обращения (лида) до результата за выбранный период?',
       hint: 'Данные позволяют проверить выборку и понять, из чего получилась конверсия.',
       options: [
         { v: 2, t: 'Да, в CRM есть полная история' },
@@ -236,6 +312,18 @@
     },
     {
       b: 3,
+      text: 'У каждой активной сделки есть зафиксированное следующее действие и срок?',
+      hint: 'Проверьте не по памяти, а в CRM: что должен сделать клиент, что менеджер и к какому сроку.',
+      options: [
+        { v: 2, t: 'Да, у каждой сделки есть следующий шаг и срок' },
+        { v: 1, t: 'Не у всех, держится на менеджерах' },
+        { v: 0, t: 'Нет, сделки зависают' }
+      ],
+      action: 'Ввести обязательное поле «следующий шаг» и дату для каждой активной сделки; проверять на еженедельной встрече.',
+      editor: 'T-Bok: контроль сделки — что должен сделать клиент и продавец и к какому сроку. Без следующего шага сделка не управляема.'
+    },
+    {
+      b: 4,
       text: 'Вы знаете маржинальность по направлениям или типам сделок, а не только общую прибыль компании?',
       hint: 'Проверьте на трёх-пяти последних сделках: сколько осталось после прямых затрат и скидки.',
       options: [
@@ -247,7 +335,7 @@
       editor: 'Для собственника это ключевая цифра, но она может быть вне зоны РОПа. Если ответ «пока смотрим общую прибыль», это пробел управленческого учёта, а не провал отдела.'
     },
     {
-      b: 3,
+      b: 4,
       text: 'Средний чек считается регулярно и в динамике — отдельно по новым и повторным клиентам?',
       hint: 'Средний чек по всей выручке скрывает разницу между новыми и повторными продажами.',
       options: [
@@ -259,19 +347,19 @@
       editor: 'Средний чек — прокси качества продажи. Важно не смешивать новых и повторных: у них разная экономика.'
     },
     {
-      b: 3,
-      text: 'Повторные продажи выделены в отдельный поток с собственной целью и ответственным?',
-      hint: 'Если повторная сделка — просто «ещё одна» в общей воронке, её никто не планирует.',
+      b: 4,
+      text: 'Повторные продажи и возврат клиентов выделены в отдельный поток с собственной целью и ответственным?',
+      hint: 'Если повторная сделка или возврат клиента — просто «ещё одна» в общей воронке, их никто не планирует.',
       options: [
         { v: 2, t: 'Да, отдельная цель и ответственный' },
         { v: 1, t: 'Считаем, но специально не управляем' },
         { v: 0, t: 'Идут общим потоком' }
       ],
-      action: 'Выделить повторные продажи в отдельный поток: цель на месяц, ответственный, список клиентов и ритм контакта.',
+      action: 'Выделить повторные продажи и возврат клиентов в отдельный поток: цель на месяц, ответственный, список клиентов и ритм контакта.',
       editor: 'Повторные продажи легко спрятать в общей выручке. Тогда их никто не планирует и не замечает, когда они падают.'
     },
     {
-      b: 3,
+      b: 4,
       text: 'База клиентов разделена по активности и ценности, и это влияет на действия?',
       hint: 'Например: активные, спящие, разовые, стратегические. Сегментация должна менять рассылку и звонки.',
       options: [
@@ -283,19 +371,7 @@
       editor: 'Сегментация — не отчёт, а выбор действия. Если сегменты не меняют рассылку и звонки, это просто ярлыки.'
     },
     {
-      b: 3,
-      text: 'Есть регулярный процесс возврата клиентов, которые давно не покупали?',
-      hint: 'Например, ежемесячный список клиентов без покупок шесть месяцев и понятный сценарий контакта.',
-      options: [
-        { v: 2, t: 'Да, регулярный процесс с метрикой возврата' },
-        { v: 1, t: 'Делаем время от времени' },
-        { v: 0, t: 'Пока не делаем регулярно' }
-      ],
-      action: 'Запустить месячный цикл возврата: список спящих, 10 контактов в неделю, фиксация причин отказа и возврата.',
-      editor: 'Самый быстрый источник денег, но требует дисциплины. Не превращать в массовую рассылку «мы скучаем».'
-    },
-    {
-      b: 3,
+      b: 4,
       text: 'Вы знаете средний срок жизни клиента и оцениваете доход за всё время, а не только по первой сделке?',
       hint: 'Средний срок жизни помогает понять, сколько денег приносит клиент за всё сотрудничество, а не за одну сделку.',
       options: [
@@ -315,7 +391,7 @@
     unk: 'Недостаточно данных'
   };
 
-  var DEMO_ANSWERS = [2, 1, 2, 1, 1, 1, 1, 0, 1, 0, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1];
+  var DEMO_ANSWERS = [2, 1, 2, 1, 1, 1, 1, 0, 1, 0, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1];
 
   /* ------------------------------------------------------------------ */
   /* Состояние                                                           */
@@ -556,7 +632,7 @@
       var unknown = idx.filter(function (i) { return answers[i] === -1; }).length;
       var knownCount = idx.length - unknown;
       var score = idx.reduce(function (s, i) { return s + (answers[i] > 0 ? answers[i] : 0); }, 0);
-      var max = idx.length * 2;
+      var max = knownCount * 2;
       var ratio = max ? score / max : 0;
       var band;
       if (knownCount < 3) band = 'unk';
@@ -577,11 +653,12 @@
 
     var headline;
     if (unkBlocks >= 2) headline = 'Пока это не диагноз: не хватает данных';
-    else if (crit === 4) headline = 'Управление коммерцией держится на ручном режиме';
+    else if (crit === 5) headline = 'Управление коммерцией держится на ручном режиме';
+    else if (crit === 4) headline = 'Четыре зоны выпадают из системы управления';
     else if (crit === 3) headline = 'Три зоны выпадают из системы управления';
     else if (crit === 2) headline = 'Система работает неравномерно: две зоны выпадают';
     else if (crit === 1) headline = 'Одна зона выпадает из системы управления';
-    else if (blocks.every(function (b) { return b.band === 'ok'; })) headline = 'Система управления продажами сформирована';
+    else if (blocks.every(function (b) { return b.band === 'ok'; })) headline = 'Система управления коммерцией сформирована';
     else headline = 'Система в целом работает, но есть точки напряжения';
 
     var summary;
@@ -600,6 +677,17 @@
       summary += ' Без ответа: ' + unknownAnswers + ' ' + plural(unknownAnswers, 'вопрос', 'вопроса', 'вопросов') + ' — оценка по этим пунктам неполная.';
     }
 
+    var weakItems = [];
+    QUESTIONS.forEach(function (q, i) {
+      var v = answers[i];
+      if (v === 0 || v === 1) {
+        weakItems.push({ i: i, v: v, q: q, b: blocks[q.b] });
+      }
+    });
+    weakItems.sort(function (a, b) {
+      return a.v - b.v || a.b.ratio - b.b.ratio || a.i - b.i;
+    });
+
     var actions;
     if (known.length === 0) {
       actions = [
@@ -614,11 +702,29 @@
         'Сделайте диагностику повторяемой: пройдите её через квартал и сравните не баллы, а качество решений.'
       ];
     } else {
-      actions = weakest.idx.slice().sort(function (a, b) {
+      var picked = [];
+      var seen = {};
+      function addAction(text) {
+        if (!text || seen[text]) return;
+        seen[text] = true;
+        picked.push(text);
+      }
+      weakItems.forEach(function (w) {
+        if (picked.length < 3) addAction(w.q.action);
+      });
+      // если слабых ответов меньше трёх — добираем из самой слабой зоны
+      weakest.idx.slice().sort(function (a, b) {
         var av = answers[a] === -1 ? 3 : answers[a];
         var bv = answers[b] === -1 ? 3 : answers[b];
         return av - bv || a - b;
-      }).slice(0, 3).map(function (i) { return QUESTIONS[i].action; });
+      }).forEach(function (i) {
+        if (picked.length < 3) addAction(QUESTIONS[i].action);
+      });
+      // если совсем мало — добираем по всем вопросам
+      if (picked.length < 3) {
+        QUESTIONS.forEach(function (q) { if (picked.length < 3) addAction(q.action); });
+      }
+      actions = picked.slice(0, 3);
     }
 
     return {
@@ -630,6 +736,7 @@
       crit: crit,
       unknownBlocks: unkBlocks,
       unknownAnswers: unknownAnswers,
+      weakItems: weakItems,
       actions: actions
     };
   }
@@ -637,6 +744,8 @@
   function renderResult(answers, demo) {
     var r = compute(answers);
     var host = $('#resultHost');
+    var aiAvailable = !!(AI_ENDPOINT || AI_DEMO);
+    var aiHtml = aiAvailable ? aiBlockHtml(demo) : '';
 
     var grid = r.blocks.map(function (x) {
       var pct = Math.round(x.ratio * 100);
@@ -659,7 +768,7 @@
 
     host.innerHTML =
       '<div class="res-wrap">' +
-        '<p class="print-only print-brand">adnagulov.ru · Самодиагностика отдела продаж · Винер Аднагулов</p>' +
+        '<p class="print-only print-brand">adnagulov.ru · Самодиагностика коммерции · Винер Аднагулов</p>' +
         demoNote +
         '<div class="res-hero">' +
           '<p class="eyebrow">' + (demo ? 'Пример результата' : 'Результат диагностики') + '</p>' +
@@ -667,7 +776,7 @@
           '<p>' + r.summary + '</p>' +
           '<div class="res-meta">' +
             '<span><b>' + QUESTIONS.length + '</b> ответов</span>' +
-            '<span><b>' + BLOCKS.length + '</b> направления</span>' +
+            '<span><b>' + BLOCKS.length + '</b> ' + plural(BLOCKS.length, 'направление', 'направления', 'направлений') + '</span>' +
             '<span>' + new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) + '</span>' +
             '<span>Оценка: доля от максимума блока</span>' +
           '</div>' +
@@ -679,8 +788,19 @@
           '<div>' +
             '<p class="eyebrow">Что делать дальше</p>' +
             '<h2>Три действия на эту неделю</h2>' +
-            '<p class="lead-sm">Самая слабая зона — «' + r.weakest.b.title.toLowerCase() + '». Не пытайтесь чинить всё сразу: сначала одно, но до конца.</p>' +
+            '<p class="lead-sm">' + ((r.blocks.filter(function (b) { return b.band !== 'unk'; }).length === 0)
+              ? 'Пока недостаточно ответов для вывода. Начните с данных: без них любая рекомендация будет общей.'
+              : 'Самая слабая зона — «' + r.weakest.b.title.toLowerCase() + '». Не пытайтесь чинить всё сразу: сначала одно, но до конца.') + '</p>' +
             '<ol class="actions">' + actions + '</ol>' +
+            (function () {
+              if (!r.weakItems || !r.weakItems.length) return '';
+              var labels = { 0: 'Нет', 1: 'Частично' };
+              return '<div class="why"><p class="eyebrow">Почему такой результат</p><ul>' +
+                r.weakItems.slice(0, 3).map(function (w) {
+                  return '<li><b>' + labels[w.v] + '</b><span>«' + escapeHtml(w.q.text) + '»</span></li>';
+                }).join('') +
+              '</ul></div>';
+            })() +
           '</div>' +
           '<aside class="mini-card">' +
             '<h3>Как читать результат</h3>' +
@@ -689,9 +809,13 @@
               '<li>0–44% — зона неуправляема или данных нет</li>' +
               '<li>45–74% — работает частично, держится на людях</li>' +
               '<li>75–100% — есть процесс, который можно масштабировать</li>' +
+              '<li>Цель на 3 месяца — что должно измениться и в какой цифре</li>' +
+              '<li>Без цели это оценка системы, а не поиск главного ограничения</li>' +
             '</ul>' +
           '</aside>' +
         '</div>' +
+
+        aiHtml +
 
         '<div class="money no-print">' +
           '<div class="money-head">' +
@@ -710,14 +834,14 @@
         '<div class="cta">' +
           '<p class="eyebrow">Следующий шаг</p>' +
           '<h2>Вы увидели, где проседает система. Дальше — понять почему</h2>' +
-          '<p>Самодиагностика показывает зону, но не объясняет причину и не считает цену ошибки. На бесплатном разговоре (30–60 минут) сопоставим ваши цифры и определим, что чинить первым.</p>' +
+          '<p>Самодиагностика показывает зону, но не объясняет причину и не считает цену ошибки. На 60-минутном разборе сопоставим ваши цифры и определим, что чинить первым.</p>' +
           '<p><strong>Принесите три цифры за последние три месяца:</strong> лиды, встречи или счета, закрытые сделки. Остальное разберём на встрече.</p>' +
           '<div class="row no-print">' +
-            '<a class="btn" href="https://t.me/adnagulov?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5%2C%20%D0%92%D0%B8%D0%BD%D0%B5%D1%80%21%20%D0%9F%D1%80%D0%BE%D1%88%D1%91%D0%BB%20%D1%81%D0%B0%D0%BC%D0%BE%D0%B4%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D1%83%20%D0%BE%D1%82%D0%B4%D0%B5%D0%BB%D0%B0%20%D0%BF%D1%80%D0%BE%D0%B4%D0%B0%D0%B6%20%D0%BD%D0%B0%20%D1%81%D0%B0%D0%B9%D1%82%D0%B5%2C%20%D1%85%D0%BE%D1%87%D1%83%20%D1%80%D0%B0%D0%B7%D0%BE%D0%B1%D1%80%D0%B0%D1%82%D1%8C%20%D1%80%D0%B5%D0%B7%D1%83%D0%BB%D1%8C%D1%82%D0%B0%D1%82." target="_blank" rel="noopener" data-goal="audit_cta">Обсудить диагностику</a>' +
+            '<a class="btn" href="https://t.me/adnagulov" target="_blank" rel="noopener" data-goal="audit_cta">Записаться на разбор</a>' +
             '<a class="btn ghost" href="tel:+79277407274" data-goal="audit_phone">Позвонить</a>' +
           '</div>' +
-          '<p class="mini">Первый разговор бесплатный. В конце скажу прямо, подхожу ли вам.</p>' +
-          '<p class="print-only print-contact">Обсудить диагностику: t.me/adnagulov · +7 (927) 740-72-74 · adnagulov.ru</p>' +
+          '<p class="mini">Бесплатно. В конце скажу прямо, подхожу ли вам.</p>' +
+          '<p class="print-only print-contact">Записаться на разбор: t.me/adnagulov · +7 (927) 740-72-74 · adnagulov.ru</p>' +
         '</div>' +
 
         '<div class="res-actions no-print">' +
@@ -733,6 +857,7 @@
     showView('result');
     state.demo = demo;
     initMoney();
+    initAi();
   }
 
 
@@ -787,10 +912,435 @@
     calc();
   }
 
+  function aiBlockHtml(demo) {
+    var demoNote = demo
+      ? '<p class="ai-demo-note no-print">Сейчас открыт пример результата. Чтобы разобрать свои ответы, пройдите диагностику.</p>'
+      : '';
+    return '<div class="ai" id="aiBlock">' +
+      '<div class="ai-head">' +
+        '<p class="eyebrow">ИИ-разбор · персонально</p>' +
+        '<h2>Персональный разбор ваших 25 ответов на ваших цифрах</h2>' +
+        '<p>Добавьте три цифры и контакт — ИИ разберёт, где рвётся коммерция — от лидогенерации до работы с базой, — даст три гипотезы и три действия на неделю. Короткий результат уже выше — бесплатно; ИИ-разбор после контакта.</p>' +
+        demoNote +
+      '</div>' +
+      '<form id="aiForm" class="ai-form no-print" novalidate>' +
+        '<label class="ai-field">Цель на ближайшие 3 месяца — что должно измениться и в какой цифре<textarea id="aiGoal" rows="2" maxlength="500" placeholder="например: выйти на 10 млн ₽ выручки в месяц"></textarea></label>' +
+        '<div class="ai-grid">' +
+          '<label class="ai-field">Лиды за месяц<input id="aiLeads" type="number" min="0" step="1" inputmode="numeric" placeholder="например, 200"></label>' +
+          '<label class="ai-field">Закрытые сделки за месяц<input id="aiDeals" type="number" min="0" step="1" inputmode="numeric" placeholder="например, 20"></label>' +
+          '<label class="ai-field">Средний чек, ₽<input id="aiCheck" type="number" min="0" step="1000" inputmode="numeric" placeholder="например, 300 000"></label>' +
+          '<label class="ai-field">Маржинальность, % (необязательно)<input id="aiMargin" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="например, 25"></label>' +
+        '</div>' +
+        '<label class="ai-field">Главная боль или что уже пробовали<textarea id="aiPain" rows="2" maxlength="1000" placeholder="например: отдел не выполняет план, пробовали новую воронку..."></textarea></label>' +
+        '<div class="ai-grid">' +
+          '<label class="ai-field">Как к вам обращаться<input id="aiName" type="text" maxlength="80" autocomplete="name" placeholder="Имя"></label>' +
+          '<label class="ai-field">Telegram / телефон / email<input id="aiContact" type="text" maxlength="120" autocomplete="tel" placeholder="@username или +7..."></label>' +
+        '</div>' +
+        '<label class="ai-consent"><input type="checkbox" id="aiConsent"> <span>Согласен на обработку персональных данных (имя, контакт) для связи по разбору. <a href="/#privacy" target="_blank" rel="noopener">Политика</a></span></label>' +
+        '<label class="ai-consent"><input type="checkbox" id="aiConsentAi"> <span>Согласен на передачу ответов и обезличенных цифр в сервис ИИ YandexGPT (Yandex Cloud, Россия) для подготовки разбора.</span></label>' +
+        '<input type="text" id="aiHoneypot" name="website" class="ai-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<div class="ai-actions">' +
+          '<button type="submit" class="btn" id="aiSubmit">Получить ИИ-разбор</button>' +
+          '<p class="ai-status" id="aiStatus" role="status" aria-live="polite"></p>' +
+        '</div>' +
+      '</form>' +
+      '<div id="aiReport" class="ai-report" aria-live="polite"></div>' +
+      '<p class="ai-note">ИИ-разбор — предварительная гипотеза по вашим ответам, а не аудит и не гарантия результата. Контакт нужен только для связи по разбору.</p>' +
+    '</div>';
+  }
+
+  function initAi() {
+    var form = $('#aiForm');
+    if (!form) return;
+    var reportEl = $('#aiReport');
+    var statusEl = $('#aiStatus');
+    var submit = $('#aiSubmit');
+    var busy = false;
+    var AI_CLIENT_LIMIT = 3;
+    var AI_CLIENT_KEY = 'adn_ai_limit_v1';
+
+    function aiLimit() {
+      try { return JSON.parse(localStorage.getItem(AI_CLIENT_KEY) || '{}'); } catch (e) { return {}; }
+    }
+    function canUseAi() {
+      if (AI_DEMO) return true;
+      var st = aiLimit();
+      var now = Date.now();
+      if (!st.ts || now - st.ts > 24 * 60 * 60 * 1000) return true;
+      return (st.count || 0) < AI_CLIENT_LIMIT;
+    }
+    function markAiUsed() {
+      if (AI_DEMO) return;
+      try {
+        var st = aiLimit();
+        var now = Date.now();
+        if (!st.ts || now - st.ts > 24 * 60 * 60 * 1000) st = { ts: now, count: 0 };
+        st.count = (st.count || 0) + 1;
+        if (!st.ts) st.ts = now;
+        localStorage.setItem(AI_CLIENT_KEY, JSON.stringify(st));
+      } catch (e) {}
+    }
+    if (!canUseAi()) {
+      submit.disabled = true;
+      setStatus('Лимит ИИ-разборов на сегодня исчерпан. Попробуйте завтра или напишите в Telegram.', true);
+    }
+
+    function setStatus(msg, isError) {
+      if (!statusEl) return;
+      statusEl.textContent = msg || '';
+      statusEl.classList.toggle('is-error', !!isError);
+    }
+
+    function showReport(report, provider) {
+      var r = report || {};
+      var esc = escapeHtml;
+      var main = r.mainConstraint || r.bottleneck || '';
+      var plan = r.weekPlan || r.actions || [];
+      var html = '<div class="ai-report-head"><span class="ai-badge">ИИ-разбор</span>' +
+        (r.summary ? '<p>' + esc(r.summary) + '</p>' : '') +
+      '</div>';
+      if (r.goalGap) {
+        html += '<div class="ai-report-section"><h4>Цель и разрыв</h4><p>' + esc(r.goalGap) + '</p></div>';
+      }
+      if (main) {
+        html += '<div class="ai-report-section"><h4>Главное ограничение' + (r.constraintType ? ' · ' + esc(r.constraintType) : '') + '</h4><p>' + esc(main) + '</p></div>';
+      }
+      if (r.evidence && r.evidence.length) {
+        html += '<div class="ai-report-section"><h4>На чём основан вывод</h4><ul>' +
+          r.evidence.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+        '</ul></div>';
+      }
+      if (r.hypotheses && r.hypotheses.length) {
+        html += '<div class="ai-report-section"><h4>Гипотезы для проверки</h4><ol>' +
+          r.hypotheses.map(function (h) {
+            if (typeof h === 'string') return '<li>' + esc(h) + '</li>';
+            return '<li class="ai-action">' +
+              (h.statement ? '<b>' + esc(h.statement) + '</b>' : '') +
+              (h.metric ? '<span>Метрика: ' + esc(h.metric) + '</span>' : '') +
+              (h.check ? '<span>Проверка: ' + esc(h.check) + '</span>' : '') +
+            '</li>';
+          }).join('') +
+        '</ol></div>';
+      }
+      if (plan && plan.length) {
+        html += '<div class="ai-report-section"><h4>План на неделю</h4><ol>' +
+          plan.map(function (w) {
+            if (typeof w === 'string') return '<li>' + esc(w) + '</li>';
+            return '<li class="ai-action">' +
+              ((w.action || w.detail) ? '<b>' + esc(w.action || w.detail) + '</b>' : '') +
+              (w.result ? '<span>Результат: ' + esc(w.result) + '</span>' : '') +
+              (w.owner ? '<span>Ответственный: ' + esc(w.owner) + '</span>' : '') +
+            '</li>';
+          }).join('') +
+        '</ol></div>';
+      }
+      if (r.questions && r.questions.length) {
+        html += '<div class="ai-report-section"><h4>Что спросить у РОПа</h4><ul>' +
+          r.questions.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+        '</ul></div>';
+      }
+      if (r.money) {
+        html += '<div class="ai-report-section"><h4>Ориентир в деньгах</h4><p>' + esc(r.money) + '</p></div>';
+      }
+      if (r.checks && r.checks.length) {
+        html += '<div class="ai-report-section"><h4>Что проверить в CRM</h4><ul>' +
+          r.checks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+        '</ul></div>';
+      }
+      if (r.dataGaps && r.dataGaps.length) {
+        html += '<div class="ai-report-section"><h4>Чего не хватает</h4><ul>' +
+          r.dataGaps.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+        '</ul></div>';
+      }
+      html += '<div class="ai-report-foot no-print">' +
+        '<button type="button" class="btn ink btn-sm" data-action="print">Сохранить разбор в PDF</button>' +
+        '<span class="ai-provider">' + (provider === 'yandex' ? 'Модель: YandexGPT' : (provider === 'demo' ? 'Демо-режим: пример отчёта' : 'Модель ИИ')) + '</span>' +
+      '</div>';
+      reportEl.innerHTML = html;
+      reportEl.hidden = false;
+    }
+
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (busy) return;
+      var goal = $('#aiGoal').value.trim();
+      var leads = $('#aiLeads').value.trim();
+      var deals = $('#aiDeals').value.trim();
+      var check = $('#aiCheck').value.trim();
+      var margin = $('#aiMargin').value.trim();
+      var pain = $('#aiPain').value.trim();
+      var name = $('#aiName').value.trim();
+      var contact = $('#aiContact').value.trim();
+      var consent = $('#aiConsent').checked;
+      var consentAi = $('#aiConsentAi').checked;
+
+      if (!goal) {
+        setStatus('Напишите цель на 3 месяца — без цели ограничение не определить.', true);
+        return;
+      }
+      if (!leads || !deals || !check) {
+        setStatus('Заполните лиды, закрытые сделки и средний чек — без них разбор будет общим.', true);
+        return;
+      }
+      var ln = Number(leads.replace(/\s/g, '').replace(',', '.'));
+      var dn = Number(deals.replace(/\s/g, '').replace(',', '.'));
+      var cn = Number(check.replace(/\s/g, '').replace(',', '.'));
+      var mn = margin ? Number(margin.replace(/\s/g, '').replace(',', '.')) : null;
+      if (!(ln > 0) || !(dn >= 0) || !(cn > 0)) {
+        setStatus('Проверьте цифры: лиды и средний чек должны быть больше нуля.', true);
+        return;
+      }
+      if (mn !== null && !(mn > 0 && mn <= 100)) {
+        setStatus('Маржинальность — от 1 до 100%.', true);
+        return;
+      }
+      if (!name || !contact) {
+        setStatus('Укажите имя и контакт (Telegram, телефон или email).', true);
+        return;
+      }
+      if (!consent) {
+        setStatus('Нужно согласие на обработку персональных данных.', true);
+        return;
+      }
+      if (!consentAi) {
+        setStatus('Нужно согласие на передачу ответов в сервис ИИ.', true);
+        return;
+      }
+      var honeypot = $('#aiHoneypot').value;
+      if (honeypot) {
+        setStatus('Не удалось отправить. Попробуйте ещё раз.', true);
+        return;
+      }
+
+      var r = compute(state.answers);
+      var qa = QUESTIONS.map(function (q, i) {
+        var v = state.answers[i];
+        var opt = null;
+        q.options.forEach(function (o) { if (o.v === v) opt = o; });
+        return { q: q.text, a: v === -1 ? 'Затрудняюсь ответить' : (opt ? opt.t : '') };
+      });
+      var blocks = r.blocks.map(function (x) {
+        return {
+          title: x.b.title,
+          score: x.score,
+          max: x.max,
+          ratio: Math.round(x.ratio * 100) / 100,
+          band: x.band,
+          bandLabel: BAND[x.band],
+          verdict: x.b.verdict[x.band],
+          unknown: x.unknown
+        };
+      });
+      var payload = {
+        goal: goal,
+        headline: r.headline,
+        summary: r.summary,
+        answers: state.answers,
+        qa: qa,
+        blocks: blocks,
+        numbers: { leads: ln, deals: dn, avgCheck: cn, margin: mn },
+        pain: pain,
+        contact: { name: name, contact: contact, consent: true },
+        aiConsent: true,
+        meta: { url: location.href, ts: new Date().toISOString() },
+        website: honeypot
+      };
+
+      busy = true;
+      submit.disabled = true;
+      setStatus('ИИ анализирует ваши ответы… обычно 10–20 секунд.');
+      track('ai_submit');
+
+      if (AI_DEMO) {
+        setTimeout(function () {
+          var demo = buildDemoAiReport(r, payload.numbers, goal);
+          showReport(demo, 'demo');
+          form.hidden = true;
+          setStatus('');
+          busy = false;
+          submit.disabled = false;
+          markAiUsed();
+          track('ai_report');
+        }, 700);
+        return;
+      }
+
+      var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = setTimeout(function () { if (controller) controller.abort(); }, 60000);
+      fetch(AI_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined
+      })
+        .then(function (res) {
+          return res.text().then(function (t) {
+            var data = null;
+            try { data = JSON.parse(t); } catch (e) {}
+            return { res: res, data: data || {} };
+          });
+        })
+        .then(function (out) {
+          clearTimeout(timer);
+          var data = out.data || {};
+          if (out.res.ok && data.ok && data.report) {
+            showReport(data.report, data.provider);
+            form.hidden = true;
+            if (data.leadSaved === false) {
+              var warning = document.createElement('p');
+              warning.className = 'ai-warning';
+              warning.textContent = 'Разбор готов, но заявка не сохранилась. Напишите в Telegram, чтобы я увидел ваш контакт.';
+              reportEl.insertBefore(warning, reportEl.firstChild);
+            }
+            setStatus('');
+            markAiUsed();
+            track('ai_report');
+          } else if (data.leadSaved) {
+            setStatus(data.message || 'Заявка сохранена, но ИИ-разбор не подготовлен — я свяжусь с вами напрямую.', true);
+          } else {
+            setStatus(data.message || 'Не удалось получить разбор. Попробуйте ещё раз или напишите в Telegram.', true);
+          }
+        })
+        .catch(function () {
+          clearTimeout(timer);
+          setStatus('Не удалось связаться с сервисом. Попробуйте ещё раз или напишите в Telegram.', true);
+        })
+        .finally(function () {
+          busy = false;
+          submit.disabled = false;
+        });
+    });
+  }
+
+  function buildDemoAiReport(r, numbers, goal) {
+    var block = r.weakest;
+    var key = block.b.key;
+    var hypMap = {
+      metrics: [
+        'Показатели не закреплены за решениями — собственник, коммерческий директор и РОП смотрят на разные цифры.',
+        'Определения показателей не зафиксированы, поэтому каждый считает по-своему.',
+        'На встречах обсуждают итог, а не действия, которые на него влияют.'
+      ],
+      rhythm: [
+        'Встречи нерегулярны или без протокола — договорённости теряются.',
+        'One-to-one не проводятся системно, поэтому РОП не видит препятствий менеджеров.',
+        'Нет контроля выполнения прошлых договорённостей.'
+      ],
+      marketing: [
+        'Неизвестна стоимость и качество каналов — лидогенерация управляется по ощущениям.',
+        'Нет обратной связи от продаж к маркетингу по качеству лидов.',
+        'План по лидам не связан с планом по сделкам.'
+      ],
+      funnel: [
+        'Разные процессы — от лидогенерации до сделки — смешаны в одной воронке, поэтому конверсия искажена.',
+        'Нет единых критериев перехода между этапами.',
+        'Проигранные сделки и причины отказов фиксируются не полностью.'
+      ],
+      base: [
+        'Повторные продажи не выделены в отдельный поток — их никто не планирует.',
+        'База не сегментирована, поэтому работа ведётся одинаково со всеми.',
+        'Маржа, средний чек и срок жизни клиента не измеряются регулярно.'
+      ]
+    };
+    var qMap = {
+      metrics: [
+        'Какие две цифры вы называете главными и совпадает ли это с ответом РОПа?',
+        'Где зафиксированы определения и формулы ключевых показателей?',
+        'Какое решение вы примете, если показатель изменится?'
+      ],
+      rhythm: [
+        'Сколько one-to-one РОП провёл с каждым менеджером за последние две недели?',
+        'Где записаны договорённости и сроки прошлой встречи?',
+        'Начинается ли встреча с разбора прошлых договорённостей?'
+      ],
+      marketing: [
+        'Какие каналы дают лиды и сколько стоит лид в каждом?',
+        'По каким критериям лид считается квалифицированным?',
+        'Какой сегмент приносит основную маржу и какие каналы ведут в него?'
+      ],
+      funnel: [
+        'Какие процессы продаж у вас смешаны в одной воронке?',
+        'По каким критериям сделка переходит на следующий этап?',
+        'Заполнена ли причина отказа у проигранных сделок?'
+      ],
+      base: [
+        'Сколько клиентов из базы покупали повторно за последние 12 месяцев?',
+        'Кто отвечает за повторные продажи и как часто контактирует с базой?',
+        'Знаете ли вы маржу и средний чек по направлениям?'
+      ]
+    };
+    var checkMap = {
+      metrics: [
+        'Выгрузить список ключевых показателей и проверить, что формула у всех одна.',
+        'Сверить цифры собственника, РОПа и маркетинга за один период.',
+        'Посмотреть, какие решения принимались по этим цифрам за месяц.'
+      ],
+      rhythm: [
+        'Открыть протоколы встреч за последние две недели.',
+        'Проверить календарь one-to-one с менеджерами.',
+        'Найти последние договорённости и статус их выполнения.'
+      ],
+      marketing: [
+        'Свести лиды по каналам и стоимости за месяц.',
+        'Проверить, есть ли общие критерии квалификации у маркетинга и продаж.',
+        'Посмотреть, какие каналы дают лиды из сегмента A.'
+      ],
+      funnel: [
+        'Проверить, какие процессы продаж лежат в одной воронке.',
+        'Выборочно проверить 10 сделок на соответствие критериям этапов.',
+        'Посмотреть долю сделок с заполненной причиной отказа.'
+      ],
+      base: [
+        'Посчитать долю повторных покупателей за 12 месяцев.',
+        'Проверить, есть ли сегменты по активности и ценности.',
+        'Посмотреть, считаются ли маржа и средний чек по направлениям.'
+      ]
+    };
+    var typeMap = { metrics: 'управленческое', rhythm: 'управленческое', marketing: 'рыночное', funnel: 'процессное', base: 'финансовое' };
+    var metricMap = {
+      metrics: 'Согласованность ключевых показателей и решений',
+      rhythm: 'Доля проведённых встреч и договорённостей со сроком',
+      marketing: 'Стоимость и качество лида по каналам',
+      funnel: 'Конверсия этапов и доля сделок с причиной отказа',
+      base: 'Доля повторных продаж и маржа на клиента'
+    };
+    var perDeal = (numbers && numbers.avgCheck && numbers.margin) ? numbers.avgCheck * numbers.margin / 100 : null;
+    var money = '';
+    if (numbers && numbers.leads && numbers.deals && numbers.avgCheck) {
+      var conv = Math.round((numbers.deals / numbers.leads) * 1000) / 10;
+      money = 'По вашим цифрам конверсия лида в сделку — ' + conv + '%. ';
+      if (perDeal) money += 'Одна сделка приносит ориентировочно ' + formatMoney(perDeal) + ' маржи; это сценарий, а не прогноз.';
+    }
+    var evidence = [
+      'Блок «' + block.b.title + '»: ' + block.score + ' из ' + block.max + ' — ' + BAND[block.band].toLowerCase() + '.'
+    ];
+    if (numbers && numbers.leads && numbers.deals) {
+      evidence.push('Конверсия лида в сделку: ' + Math.round((numbers.deals / numbers.leads) * 1000) / 10 + '%.');
+    }
+    if (goal) evidence.push('Цель: ' + goal);
+    return {
+      summary: 'По вашим ответам слабее всего — «' + block.b.title.toLowerCase() + '». ' + block.b.verdict[block.band],
+      goalGap: 'Цель: ' + (goal || 'не указана') + '. Сначала проверьте, не является ли разрыв между целью и цифрами следствием ограничения в зоне «' + block.b.title.toLowerCase() + '», а не просто нехватки лидов.',
+      mainConstraint: block.b.verdict[block.band] + ' Проверьте это ограничение первым: в ответах есть признаки, что именно оно сдерживает движение к цели.',
+      constraintType: typeMap[key] || 'управленческое',
+      evidence: evidence,
+      hypotheses: (hypMap[key] || hypMap.metrics).map(function (h) {
+        return { statement: h, metric: metricMap[key] || 'Метрика ограничения', check: 'Проверить за неделю на встречах/CRM' };
+      }),
+      weekPlan: r.actions.map(function (a, i) {
+        return { action: a, result: 'Есть артефакт и проверка на следующей встрече', owner: i === 0 ? 'Собственник и РОП' : 'РОП' };
+      }),
+      questions: qMap[key] || qMap.metrics,
+      money: money,
+      checks: checkMap[key] || checkMap.metrics,
+      dataGaps: ['Проверьте причины отказов и историю 10 последних сделок', 'Уточните цель в цифрах и срок']
+    };
+  }
+
   function resultText() {
     var r = compute(state.answers);
     var lines = [];
-    lines.push('Самодиагностика отдела продаж — adnagulov.ru/tools/audit');
+    lines.push('Самодиагностика коммерции — adnagulov.ru/tools/audit');
     lines.push('');
     lines.push(r.headline);
     lines.push(r.summary);
@@ -800,6 +1350,13 @@
       lines.push(x.b.verdict[x.band]);
       lines.push('');
     });
+    if (r.weakItems && r.weakItems.length) {
+      lines.push('Слабые ответы:');
+      r.weakItems.slice(0, 3).forEach(function (w) {
+        lines.push('- ' + (w.v === 0 ? 'Нет' : 'Частично') + ': ' + w.q.text);
+      });
+      lines.push('');
+    }
     lines.push('Три действия на неделю:');
     r.actions.forEach(function (a, i) { lines.push((i + 1) + '. ' + a); });
     lines.push('');
@@ -879,15 +1436,15 @@
       '<div class="rev-wrap">' +
         '<nav class="crumbs" aria-label="Хлебные крошки"><a href="/">Главная</a><span>/</span><span>Модерация вопросов</span></nav>' +
         '<p class="eyebrow" style="margin-top:26px">Черновик · версия 1.0</p>' +
-        '<h1>Модерация 20 вопросов</h1>' +
+        '<h1>Модерация 25 вопросов</h1>' +
         '<p class="rev-lede">Это весь инструмент целиком, а не только формулировки. Отметьте решение по каждому вопросу и напишите, что изменить. Протокол можно скачать в Markdown и вернуть правки одним файлом.</p>' +
         '<p class="rev-lede rev-lede-sm">Шкала: 2 — работает системно, 1 — частично, 0 — нет. Блок с менее чем тремя ответами получает «Недостаточно данных». 75% — граница «сформирована», 45% — граница критической зоны; это не норматив, а настройка подсветки.</p>' +
         '<p style="margin:-8px 0 0"><button type="button" class="linklike" data-action="backIntro">← К диагностике</button></p>' +
         '<details class="rev-note">' +
-          '<summary>Четыре вещи, которые я бы решил до публикации</summary>' +
+          '<summary>Пять вещей, которые я бы решил до публикации</summary>' +
           '<ol>' +
-            '<li>Вопрос 13 убран; воронка осталась с четырьмя вопросами, а блок «Клиентская база и маржа» добавлен отдельно — шесть вопросов. Проверьте, не стал ли инструмент слишком финансовым для РОПа.</li>' +
-            '<li>В новом блоке шесть вопросов: маржа, средний чек, повторные продажи, сегментация, реактивация и годовой доход. Если покажется много, можно оставить пять.</li>' +
+            '<li>Добавлен блок «Маркетинг и лидогенерация» (5 вопросов) и вопрос про контроль следующего шага в блоке «Воронка: от лида до сделки». Проверьте формулировки.</li>' +
+            '<li>В блоке «Работа с базой и маржа» пять вопросов: маржа, средний чек, повторные продажи и возврат, сегментация и средний срок жизни клиента.</li>' +
             '<li>Часть формулировок допускает социально желаемый ответ «да» (1, 3, 5, 9). Стоит усилить проверяемость — или принять как ограничение метода.</li>' +
             '<li>Денежный ориентир в результате — сценарий, не прогноз. Сейчас он показывает только арифметику одной сделки; проверьте мягкость формулировок.</li>' +
           '</ol>' +
@@ -895,7 +1452,7 @@
         '<div class="rev-tools">' +
           '<div class="rev-count" id="revCount"></div>' +
           '<div class="filters" role="group" aria-label="Фильтр вопросов">' +
-            '<button type="button" class="fchip" data-filter="all" aria-pressed="true">Все 20</button>' +
+            '<button type="button" class="fchip" data-filter="all" aria-pressed="true">Все 25</button>' +
             '<button type="button" class="fchip" data-filter="undecided" aria-pressed="false">Без решения</button>' +
             '<button type="button" class="fchip" data-filter="comments" aria-pressed="false">С комментарием</button>' +
             '<button type="button" class="btn ghost btn-sm" data-action="download" style="margin-left:4px">Скачать</button>' +
@@ -1011,7 +1568,7 @@
       counts[d || 'none'] += 1;
     });
     var out = [];
-    out.push('# Модерация вопросов — «Самодиагностика отдела продаж»');
+    out.push('# Модерация вопросов — «Самодиагностика коммерции»');
     out.push('');
     out.push('Дата: ' + date);
     out.push('Версия: 1.0 (черновик)');
@@ -1163,6 +1720,10 @@
       renderQuestion();
       return;
     }
+    if (params.get('review') === '1') {
+      openReview(true);
+      return;
+    }
     showView('intro');
     if (partialProgress()) {
       $$('[data-action="start"]').forEach(function (btn) {
@@ -1172,7 +1733,7 @@
   }
 
   /* Метрика — только при согласии, которое уже дано на основном сайте. */
-  function initMetrika() { return; /* запуск Метрики перенесён в общий скрипт согласия в index.html */
+  function initMetrika() {
     try {
       if (localStorage.getItem('cc_ym') !== '1') return;
       (function (m, e, t, r, i, k, a) {

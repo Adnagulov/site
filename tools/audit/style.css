@@ -23,6 +23,22 @@
   color-scheme:light;
 }
 
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#111418;
+    --fg:#F3F0E8;
+    --card:#1B1F25;
+    --muted:#A9ABA8;
+    --line:#2A2F36;
+    --ok:#8FC0A6;
+    --ok-bg:#1B2A22;
+    --warn:#DDB06A;
+    --warn-bg:#2B2418;
+    --bad:#FF7A45;
+    --bad-bg:#2E1F19;
+    color-scheme:dark;
+  }
+}
 
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -252,6 +268,43 @@ main{flex:1 0 auto}
 .money-placeholder{font-size:14px;color:var(--muted);margin:0}
 .money-note{font-size:11.5px;line-height:1.55;color:var(--muted);margin:14px 0 0;max-width:82ch}
 
+/* ---------- AI report ---------- */
+.ai{margin-top:42px;background:var(--panel);color:var(--panel-fg);border:1px solid var(--panel-line);border-radius:20px;padding:clamp(24px,4vw,32px)}
+.ai .eyebrow{color:#FF7A45}
+.ai-head h2{font-size:clamp(22px,3.4vw,30px);color:var(--panel-fg);margin-bottom:10px;max-width:24ch}
+.ai-head>p:not(.eyebrow):not(.ai-demo-note){font-size:14.5px;line-height:1.6;color:#C9C6BE;max-width:66ch;margin:0}
+.ai-demo-note{font-size:12.5px;line-height:1.5;color:#FFB199;margin:10px 0 0}
+.ai-form{display:grid;gap:14px;margin-top:20px}
+.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ai-field{display:flex;flex-direction:column;gap:6px;font:700 10.5px/1.3 Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#A9ABA8}
+.ai-field input,.ai-field textarea{
+  width:100%;background:#171B21;border:1px solid #2A2F36;border-radius:10px;
+  padding:11px 12px;font:500 15px/1.4 Manrope,sans-serif;color:#F3F0E8;
+  text-transform:none;letter-spacing:0;resize:vertical;
+}
+.ai-field input::placeholder,.ai-field textarea::placeholder{color:#7E8288}
+.ai-field input:focus,.ai-field textarea:focus{outline:2px solid var(--ac);outline-offset:1px}
+.ai-consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;color:#C9C6BE}
+.ai-consent input{margin-top:3px;accent-color:var(--ac);flex:0 0 auto}
+.ai-consent a{color:#FF7A45}
+.ai-honeypot{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.ai-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ai-status{font-size:13px;color:#A9ABA8;margin:0}
+.ai-status.is-error{color:#FFB199}
+.ai-report{margin-top:22px;display:grid;gap:16px}
+.ai-report-head{display:grid;gap:8px}
+.ai-badge{display:inline-block;font:800 10px/1 Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#111418;background:#FF5B1F;padding:6px 9px;border-radius:999px;width:max-content}
+.ai-report-section{border-top:1px solid #2A2F36;padding-top:14px}
+.ai-report-section h4{font:800 11px/1.3 Unbounded,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#FF7A45;margin:0 0 8px}
+.ai-report-section p,.ai-report-section li{font-size:14.5px;line-height:1.6;color:#D9D6CE}
+.ai-report-section p{margin:0}
+.ai-report-section ol,.ai-report-section ul{margin:0;padding-left:20px;display:grid;gap:7px}
+.ai-action{display:grid;gap:3px}
+.ai-action b{color:#F3F0E8}
+.ai-report-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.ai-provider{font-size:11px;color:#8F918F}
+.ai-note{font-size:11.5px;line-height:1.55;color:#8F918F;margin:14px 0 0}
+
 /* ---------- result ---------- */
 .res-wrap{max-width:960px;margin:0 auto;padding:34px 0 76px}
 .demo-note{
@@ -440,6 +493,7 @@ main{flex:1 0 auto}
   .dirs{grid-template-columns:1fr}
   .res-grid{grid-template-columns:1fr}
   .money-form{grid-template-columns:1fr}
+  .ai-grid{grid-template-columns:1fr}
   .hide-sm{display:none}
   .head-nav{gap:16px}
   .site-foot{padding-bottom:32px}
@@ -489,13 +543,21 @@ main{flex:1 0 auto}
   .cta{background:#fff!important;color:#000!important;border:1px solid #000;break-inside:avoid;margin-top:8mm;padding:5mm}
   .cta h2{color:#000!important;font-size:15pt}
   .cta p,.cta .mini{color:#333!important}
+  .ai{background:#fff!important;color:#000!important;border:1px solid #000;break-inside:auto}
+  .ai .eyebrow,.ai h2,.ai .ai-report-section h4{color:#000!important}
+  .ai p,.ai li,.ai .ai-report-section p,.ai .ai-report-section li{color:#333!important}
+  .ai .ai-badge{background:#fff!important;color:#000!important;border:1px solid #999}
+  .ai-form,.ai-status,.ai-note,.ai-demo-note{display:none!important}
+  .ai-report-section{border-color:#bbb}
   .method{color:#555!important;font-size:8pt}
   .band{border:1px solid #999}
   a{text-decoration:none}
 }
 
-/* Светлые страницы всегда (тёмная тема ОС не применяется) + тёмный подвал как акцентный блок */
-.site-foot{background:var(--panel);color:#A9ABA8;border-top:0;margin-top:44px}
-.site-foot a,.site-foot .foot-links a,.site-foot .foot-rev{color:#C9C6BE}
-.site-foot a:hover,.site-foot .foot-links a:hover{color:#F3F0E8}
-.site-foot b,.site-foot strong{color:#F3F0E8}
+.why{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.why .eyebrow{margin-bottom:10px}
+.why ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.why li{display:grid;grid-template-columns:72px 1fr;gap:10px;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.why li b{color:var(--eb);font-weight:700}
+
+.ai-warning{margin:0 0 16px;padding:12px 14px;border:1px solid #d9a05b;border-radius:10px;background:#3a2a16;color:#ffd9a3;font-size:14px;line-height:1.5}
