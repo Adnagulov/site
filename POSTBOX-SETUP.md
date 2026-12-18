@@ -52,3 +52,7 @@ v=DMARC1;p=none
 `include:spf.postbox.yandexcloud.net`.
 
 Сейчас на дату проверки SPF и DMARC у домена не было.
+
+## Статус
+
+На 18.12.2026 DNS-записи внесены, домен подтверждён: Postbox вернул `DkimStatus: SUCCESS`, `VerifiedForSendingStatus: true`. Письма отправляются.

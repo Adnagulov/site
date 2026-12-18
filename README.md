@@ -15,6 +15,7 @@
 
 ```
 README.md
+index.html                            — главная страница сайта (обновлённая политика ПДн)
 AI-DEPLOY.md                          — как подключить ИИ-разбор
 POSTBOX-SETUP.md                      — DNS-записи для отправки писем через Postbox
 deploy-yc.sh                          — деплой функции в Yandex Cloud
@@ -27,7 +28,8 @@ articles/
 tools/
   audit/
     index.html                       — самодиагностика
-    style.css                        — стили инструмента (шапка, кнопки, карточки)
+    style.css                        — базовые стили и компоненты инструмента
+    theme.css                        — единая тёмная тема в стиле главной: Geologica/Onest, золото, шапка, подвал
     app.js                           — 25 вопросов, логика, результат, модерация
 backend/
   yandex-function/

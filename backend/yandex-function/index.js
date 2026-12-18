@@ -31,6 +31,7 @@ const AI_PRIMARY = (process.env.AI_PRIMARY || 'deepseek').toLowerCase();
 const AI_MAX_TOKENS = Math.max(800, Math.min(4000, Number(process.env.AI_MAX_TOKENS) || 2200));
 const PROVIDER_TIMEOUT_MS = Math.max(3000, Number(process.env.AI_TIMEOUT_MS) || 25000);
 const TELEGRAM_TIMEOUT_MS = Math.max(2000, Number(process.env.AI_TELEGRAM_TIMEOUT_MS) || 10000);
+const TELEGRAM_API_IPS = ['149.154.167.220', '149.154.166.110'];
 const MAX_PER_IP_DAY = Math.max(1, Number(process.env.AI_MAX_PER_IP_DAY) || 5);
 const MAX_GLOBAL_DAY = Math.max(1, Number(process.env.AI_MAX_GLOBAL_DAY) || 100);
 
@@ -83,6 +84,12 @@ function normalizeEmail(raw) {
   const e = str(raw, 200).toLowerCase();
   if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(e)) return '';
   return e;
+}
+
+function getIamToken(context) {
+  if (!context || !context.token) return '';
+  if (typeof context.token === 'string') return context.token;
+  return context.token.access_token || '';
 }
 
 function parseJsonLoose(text) {
@@ -532,17 +539,18 @@ async function sendTelegramRaw(text) {
   }
 }
 
-function sendTelegramIpv4(text) {
-  return new Promise(function (resolve) {
-    const e = env();
-    if (!e.tgToken || !e.tgChat) return resolve({ ok: false, error: 'telegram_not_configured' });
-    const body = JSON.stringify({
-      chat_id: e.tgChat,
-      text: String(text).slice(0, 4000),
-      disable_web_page_preview: true
-    });
-    dns.lookup('api.telegram.org', { family: 4 }, function (err, address) {
-      if (err || !address) return resolve({ ok: false, error: err ? err.message : 'no dns' });
+async function sendTelegramIpv4(text) {
+  const e = env();
+  if (!e.tgToken || !e.tgChat) return { ok: false, error: 'telegram_not_configured' };
+  const body = JSON.stringify({
+    chat_id: e.tgChat,
+    text: String(text).slice(0, 4000),
+    disable_web_page_preview: true
+  });
+  let last = { ok: false, error: 'telegram unavailable' };
+  for (let i = 0; i < TELEGRAM_API_IPS.length; i++) {
+    const address = TELEGRAM_API_IPS[i];
+    const r = await new Promise(function (resolve) {
       const req = https.request({
         host: address,
         servername: 'api.telegram.org',
@@ -569,7 +577,10 @@ function sendTelegramIpv4(text) {
       req.write(body);
       req.end();
     });
-  });
+    if (r.ok) return r;
+    last = r;
+  }
+  return last;
 }
 
 function sendTelegramIpv6(text) {
@@ -599,7 +610,7 @@ function sendTelegramIpv6(text) {
 }
 
 async function sendTelegram(text) {
-  const result = await sendTelegramRaw(text);
+  const result = await sendTelegramIpv4(text);
   return !!result.ok;
 }
 
@@ -814,7 +825,7 @@ function leadMessage(payload, numbers) {
   return lines.join('\n');
 }
 
-function reportMessage(report, provider) {
+function reportMessage(report) {
   const actions = (report.weekPlan || []).map(function (a, i) {
     if (typeof a === 'string') return (i + 1) + '. ' + a;
     return (i + 1) + '. ' + (a.action || '') +
@@ -822,7 +833,7 @@ function reportMessage(report, provider) {
       (a.owner ? ' (' + a.owner + ')' : '');
   }).join('\n');
   return [
-    'ИИ-разбор готов (провайдер: ' + provider + ')',
+    'ИИ-разбор готов — adnagulov.ru',
     'Цель и разрыв: ' + (report.goalGap || '—'),
     'Главное ограничение: ' + (report.mainConstraint || report.bottleneck || report.summary || '—'),
     (report.instrument && report.instrument.name
@@ -909,6 +920,17 @@ exports.handler = async function (event, context) {
     return jsonResponse(400, { ok: false, error: 'spam' }, origin);
   }
 
+  if (payload.debug === 'postbox' && process.env.AI_DEBUG === '1') {
+    const debug = {};
+    try {
+      debug.messageId = await sendPostboxEmail('success@simulator.pstbx.ru', 'Проверка Postbox', '<p>Тест</p>', 'Тест', getIamToken(context));
+    } catch (err) {
+      debug.error = err && err.message ? err.message : String(err);
+    }
+    const debugToken = getIamToken(context); debug.token = debugToken ? ('len ' + debugToken.length) : 'missing';
+    return jsonResponse(200, { debug: debug }, origin);
+  }
+
   if (payload.debug === 'telegram' && process.env.AI_DEBUG === '1') {
     const fetchResult = await sendTelegramRaw('Проверка связи с Telegram из функции adnagulov.ru (fetch)');
     const ipv4Result = await sendTelegramIpv4('Проверка связи с Telegram из функции adnagulov.ru (ipv4)');
@@ -952,7 +974,9 @@ exports.handler = async function (event, context) {
 
   const numbers = enrichNumbers(payload.numbers);
   const goalText = redactPII(str(payload.goal, 600));
+  const telegramAllowed = payload.telegramConsent === true;
   let leadSaved = false;
+  if (telegramAllowed) leadSaved = await sendTelegram(leadMessage(payload, numbers));
 
   const safeQa = Array.isArray(payload.qa) ? payload.qa.slice(0, 30).map(function (x) {
     return { q: str(x && x.q, 400), a: str(x && x.a, 400) };
@@ -974,7 +998,7 @@ exports.handler = async function (event, context) {
   let report = null;
   let provider = '';
   const providerErrors = [];
-  const iamToken = context && context.token;
+  const iamToken = getIamToken(context);
   const yandexCall = function (system, user) { return callYandex(system, user, iamToken); };
   const attempts = AI_PRIMARY === 'yandex'
     ? [{ name: 'yandex', fn: yandexCall }]
@@ -994,7 +1018,7 @@ exports.handler = async function (event, context) {
   if (!report) {
     try {
       const ownerLead = await sendOwnerEmail(name, phone, email, null, goalText, iamToken, true);
-      leadSaved = !!ownerLead;
+      leadSaved = leadSaved || !!ownerLead;
     } catch (err) {
       console.error('Owner lead email failed:', err && err.message ? err.message : String(err));
     }
@@ -1024,7 +1048,7 @@ exports.handler = async function (event, context) {
   report.metrics = buildMetrics(numbers);
   try {
     const ownerMsg = await sendOwnerEmail(name, phone, email, report, goalText, iamToken, false);
-    leadSaved = !!ownerMsg;
+    leadSaved = leadSaved || !!ownerMsg;
   } catch (err) {
     console.error('Owner report email failed:', err && err.message ? err.message : String(err));
   }
@@ -1044,6 +1068,11 @@ exports.handler = async function (event, context) {
       leadSaved: leadSaved,
       message: 'Отчёт подготовлен, но не удалось отправить его на email. Я получил заявку и свяжусь с вами напрямую.'
     }, origin);
+  }
+  if (telegramAllowed) try {
+    await sendTelegram(reportMessage(report));
+  } catch (err) {
+    console.error('Telegram report failed:', err && err.message ? err.message : String(err));
   }
   return jsonResponse(200, {
     ok: true,

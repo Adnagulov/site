@@ -873,6 +873,7 @@
         '<label class="ai-field">Email, на который отправить разбор<input id="aiEmail" type="email" maxlength="160" autocomplete="email" placeholder="name@company.ru"></label>' +
         '<label class="ai-consent"><input type="checkbox" id="aiConsent"> <span>Согласен на обработку персональных данных (имя, телефон, email) для связи и отправки разбора. <a href="/#privacy" target="_blank" rel="noopener">Политика</a></span></label>' +
         '<label class="ai-consent"><input type="checkbox" id="aiConsentAi"> <span>Согласен на передачу ответов и обезличенных цифр в сервис ИИ YandexGPT (Yandex Cloud, Россия) для подготовки разбора.</span></label>' +
+        '<label class="ai-consent"><input type="checkbox" id="aiConsentTelegram"> <span>Необязательно: согласен на передачу имени, телефона, email и разбора оператору в Telegram — иностранный сервис. Если не отметить, заявка и разбор придут оператору только на email.</span></label>' +
         '<input type="text" id="aiHoneypot" name="website" class="ai-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">' +
         '<div class="ai-actions">' +
           '<button type="submit" class="btn" id="aiSubmit">Получить ИИ-разбор</button>' +
@@ -1042,6 +1043,7 @@
       var email = $('#aiEmail').value.trim();
       var consent = $('#aiConsent').checked;
       var consentAi = $('#aiConsentAi').checked;
+      var consentTelegram = $('#aiConsentTelegram').checked;
 
       if (!goal) {
         setStatus('Напишите цель на 3 месяца — без цели ограничение не определить.', true);
@@ -1121,6 +1123,7 @@
         pain: pain,
         contact: { name: name, phone: phoneNorm, email: emailNorm, consent: true },
         aiConsent: true,
+        telegramConsent: consentTelegram,
         meta: { url: location.href, ts: new Date().toISOString() },
         website: honeypot
       };
