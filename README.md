@@ -16,6 +16,7 @@
 ```
 README.md
 AI-DEPLOY.md                          — как подключить ИИ-разбор
+POSTBOX-SETUP.md                      — DNS-записи для отправки писем через Postbox
 deploy-yc.sh                          — деплой функции в Yandex Cloud
 deploy.env.example                    — образец переменных для деплоя
 articles/
@@ -30,7 +31,7 @@ tools/
     app.js                           — 25 вопросов, логика, результат, модерация
 backend/
   yandex-function/
-    index.js                         — функция YandexGPT → Telegram
+    index.js                         — функция YandexGPT → email через Postbox
     methodology.js                   — методология трекера
     package.json
 fonts/

@@ -9,7 +9,7 @@
   var COUNTER_ID = 114235901;
   // URL функции Yandex Cloud (после деплоя backend). Если пусто — блок ИИ-разбора скрыт.
   // Пример: 'https://functions.yandexcloud.net/d4xxxxxxxxxxxx'
-  var AI_ENDPOINT = 'https://functions.yandexcloud.net/d4emm7arinajb6qv4cm7';
+  var AI_ENDPOINT = (typeof window !== 'undefined' && window.__AI_ENDPOINT) ? String(window.__AI_ENDPOINT) : 'https://functions.yandexcloud.net/d4emm7arinajb6qv4cm7';
   var AI_DEMO = !!(typeof window !== 'undefined' && window.__AI_DEMO);
 
   /* ------------------------------------------------------------------ */
@@ -817,20 +817,6 @@
 
         aiHtml +
 
-        '<div class="money no-print">' +
-          '<div class="money-head">' +
-            '<p class="eyebrow">Ориентир в деньгах · необязательно</p>' +
-            '<h2>Сколько стоит одна сделка</h2>' +
-            '<p>Это не прогноз потерь и не оценка отдела. Просто ориентир, чтобы понять масштаб: сколько маржи приносит одна сделка и как выглядит диапазон, если в месяц не доходит одна–три такие сделки.</p>' +
-          '</div>' +
-          '<div class="money-form">' +
-            '<label class="money-field">Средний чек, ₽<input id="moneyCheck" type="number" min="0" step="1000" inputmode="numeric" placeholder="например, 300 000"></label>' +
-            '<label class="money-field">Маржинальность, %<input id="moneyMargin" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="например, 25"></label>' +
-            '<div class="money-out" id="moneyOut" aria-live="polite"><p class="money-placeholder">Введите две цифры — покажем арифметику одной сделки.</p></div>' +
-          '</div>' +
-          '<p class="money-note">Сценарий, а не прогноз. Не учитывает стоимость привлечения, постоянные расходы и скидки. Проверять масштаб лучше на своих данных вместе с человеком, который видит воронку целиком.</p>' +
-        '</div>' +
-
         '<div class="cta">' +
           '<p class="eyebrow">Следующий шаг</p>' +
           '<h2>Вы увидели, где проседает система. Дальше — понять почему</h2>' +
@@ -856,61 +842,9 @@
 
     showView('result');
     state.demo = demo;
-    initMoney();
     initAi();
   }
 
-
-  function formatMoney(n) {
-    return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' ₽';
-  }
-
-  function initMoney() {
-    var check = $('#moneyCheck');
-    var margin = $('#moneyMargin');
-    var out = $('#moneyOut');
-    if (!check || !margin || !out) return;
-    var tracked = false;
-    var placeholder = '<p class="money-placeholder">Введите две цифры — покажем арифметику одной сделки.</p>';
-
-    try {
-      var saved = JSON.parse(sessionStorage.getItem('adn_audit_money') || '{}');
-      if (saved.check) check.value = saved.check;
-      if (saved.margin) margin.value = saved.margin;
-    } catch (e) {}
-
-    function calc() {
-      var c = parseFloat(String(check.value).replace(/\s/g, '').replace(',', '.'));
-      var m = parseFloat(String(margin.value).replace(/\s/g, '').replace(',', '.'));
-      if (!c || c <= 0) {
-        out.innerHTML = placeholder;
-        return;
-      }
-      if (!m || m <= 0 || m > 100) {
-        out.innerHTML = '<p class="money-placeholder">Добавьте маржинальность от 1 до 100% — без неё это будет выручка, а не деньги.</p>';
-        return;
-      }
-      var per = c * m / 100;
-      out.innerHTML =
-        '<p class="money-big"><b>' + formatMoney(per) + '</b> маржи с одной сделки</p>' +
-        '<p class="money-range">Если в месяц не доходит 1–3 такие сделки, за год это ориентировочно <b>' +
-          formatMoney(per * 12) + ' – ' + formatMoney(per * 36) + '</b>.</p>';
-      if (!tracked) {
-        tracked = true;
-        track('audit_money');
-      }
-    }
-
-    function save() {
-      try {
-        sessionStorage.setItem('adn_audit_money', JSON.stringify({ check: check.value, margin: margin.value }));
-      } catch (e) {}
-    }
-
-    check.addEventListener('input', function () { save(); calc(); });
-    margin.addEventListener('input', function () { save(); calc(); });
-    calc();
-  }
 
   function aiBlockHtml(demo) {
     var demoNote = demo
@@ -920,7 +854,7 @@
       '<div class="ai-head">' +
         '<p class="eyebrow">ИИ-разбор · персонально</p>' +
         '<h2>Персональный разбор ваших 25 ответов на ваших цифрах</h2>' +
-        '<p>Добавьте три цифры и контакт — ИИ разберёт, где рвётся коммерция — от лидогенерации до работы с базой, — даст три гипотезы и три действия на неделю. Короткий результат уже выше — бесплатно; ИИ-разбор после контакта.</p>' +
+        '<p>Добавьте три цифры, телефон и email — ИИ разберёт, где рвётся коммерция, и пришлёт отчёт на почту. В браузере отчёт не показывается; короткий результат уже выше — бесплатно.</p>' +
         demoNote +
       '</div>' +
       '<form id="aiForm" class="ai-form no-print" novalidate>' +
@@ -934,9 +868,10 @@
         '<label class="ai-field">Главная боль или что уже пробовали<textarea id="aiPain" rows="2" maxlength="1000" placeholder="например: отдел не выполняет план, пробовали новую воронку..."></textarea></label>' +
         '<div class="ai-grid">' +
           '<label class="ai-field">Как к вам обращаться<input id="aiName" type="text" maxlength="80" autocomplete="name" placeholder="Имя"></label>' +
-          '<label class="ai-field">Telegram / телефон / email<input id="aiContact" type="text" maxlength="120" autocomplete="tel" placeholder="@username или +7..."></label>' +
+          '<label class="ai-field">Телефон<input id="aiPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="+7 999 123-45-67"></label>' +
         '</div>' +
-        '<label class="ai-consent"><input type="checkbox" id="aiConsent"> <span>Согласен на обработку персональных данных (имя, контакт) для связи по разбору. <a href="/#privacy" target="_blank" rel="noopener">Политика</a></span></label>' +
+        '<label class="ai-field">Email, на который отправить разбор<input id="aiEmail" type="email" maxlength="160" autocomplete="email" placeholder="name@company.ru"></label>' +
+        '<label class="ai-consent"><input type="checkbox" id="aiConsent"> <span>Согласен на обработку персональных данных (имя, телефон, email) для связи и отправки разбора. <a href="/#privacy" target="_blank" rel="noopener">Политика</a></span></label>' +
         '<label class="ai-consent"><input type="checkbox" id="aiConsentAi"> <span>Согласен на передачу ответов и обезличенных цифр в сервис ИИ YandexGPT (Yandex Cloud, Россия) для подготовки разбора.</span></label>' +
         '<input type="text" id="aiHoneypot" name="website" class="ai-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">' +
         '<div class="ai-actions">' +
@@ -945,7 +880,7 @@
         '</div>' +
       '</form>' +
       '<div id="aiReport" class="ai-report" aria-live="polite"></div>' +
-      '<p class="ai-note">ИИ-разбор — предварительная гипотеза по вашим ответам, а не аудит и не гарантия результата. Контакт нужен только для связи по разбору.</p>' +
+      '<p class="ai-note">ИИ-разбор — предварительная гипотеза по вашим ответам, а не аудит и не гарантия результата. Имя, телефон и email нужны, чтобы отправить разбор и связаться с вами.</p>' +
     '</div>';
   }
 
@@ -980,6 +915,26 @@
         localStorage.setItem(AI_CLIENT_KEY, JSON.stringify(st));
       } catch (e) {}
     }
+
+    function normalizePhoneInput(raw) {
+      var d = String(raw || '').replace(/\D/g, '');
+      if (d.length === 11 && d[0] === '8') d = '7' + d.slice(1);
+      if (d.length === 10) d = '7' + d;
+      if (!/^7[3489]\d{9}$/.test(d)) return '';
+      return '+' + d;
+    }
+
+    function normalizeEmailInput(raw) {
+      var e = String(raw || '').trim().toLowerCase();
+      if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(e)) return '';
+      return e;
+    }
+
+    function showEmailSent(message) {
+      reportEl.innerHTML = '<div class="ai-report-head"><span class="ai-badge">Готово</span><p>' + escapeHtml(message) + '</p></div>' +
+        '<div class="ai-report-section"><p>Если письма нет через 5–10 минут, проверьте папку «Спам» или напишите в <a href="https://t.me/adnagulov" target="_blank" rel="noopener">Telegram</a>.</p></div>';
+      reportEl.hidden = false;
+    }
     if (!canUseAi()) {
       submit.disabled = true;
       setStatus('Лимит ИИ-разборов на сегодня исчерпан. Попробуйте завтра или напишите в Telegram.', true);
@@ -1005,6 +960,27 @@
       if (main) {
         html += '<div class="ai-report-section"><h4>Главное ограничение' + (r.constraintType ? ' · ' + esc(r.constraintType) : '') + '</h4><p>' + esc(main) + '</p></div>';
       }
+      if (r.instrument && (r.instrument.name || r.instrument.how)) {
+        html += '<div class="ai-report-section"><h4>Инструмент управления</h4>' +
+          (r.instrument.name ? '<p><b>' + esc(r.instrument.name) + '</b></p>' : '') +
+          (r.instrument.how ? '<p>' + esc(r.instrument.how) + '</p>' : '') +
+          '<ul>' +
+            (r.instrument.frequency ? '<li>Частота: ' + esc(r.instrument.frequency) + '</li>' : '') +
+            (r.instrument.owner ? '<li>Ответственный: ' + esc(r.instrument.owner) + '</li>' : '') +
+            (r.instrument.firstStep ? '<li>Первый шаг: ' + esc(r.instrument.firstStep) + '</li>' : '') +
+            (r.instrument.metric ? '<li>Метрика: ' + esc(r.instrument.metric) + '</li>' : '') +
+          '</ul>' +
+        '</div>';
+      }
+      if (r.metrics && r.metrics.length) {
+        html += '<div class="ai-report-section"><h4>Цифры и формулы</h4><ul>' +
+          r.metrics.map(function (m) {
+            var line = esc(m.label || '') + ': <b>' + esc(m.value || '') + '</b>';
+            if (m.formula) line += ' <span class="ai-math">(' + esc(m.formula) + ')</span>';
+            return '<li>' + line + '</li>';
+          }).join('') +
+        '</ul></div>';
+      }
       if (r.evidence && r.evidence.length) {
         html += '<div class="ai-report-section"><h4>На чём основан вывод</h4><ul>' +
           r.evidence.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
@@ -1023,24 +999,17 @@
         '</ol></div>';
       }
       if (plan && plan.length) {
-        html += '<div class="ai-report-section"><h4>План на неделю</h4><ol>' +
+        html += '<div class="ai-report-section"><h4>Рекомендации: что сделать на неделе</h4><ol>' +
           plan.map(function (w) {
             if (typeof w === 'string') return '<li>' + esc(w) + '</li>';
             return '<li class="ai-action">' +
               ((w.action || w.detail) ? '<b>' + esc(w.action || w.detail) + '</b>' : '') +
+              (w.how ? '<span>Как: ' + esc(w.how) + '</span>' : '') +
               (w.result ? '<span>Результат: ' + esc(w.result) + '</span>' : '') +
               (w.owner ? '<span>Ответственный: ' + esc(w.owner) + '</span>' : '') +
             '</li>';
           }).join('') +
         '</ol></div>';
-      }
-      if (r.questions && r.questions.length) {
-        html += '<div class="ai-report-section"><h4>Что спросить у РОПа</h4><ul>' +
-          r.questions.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
-        '</ul></div>';
-      }
-      if (r.money) {
-        html += '<div class="ai-report-section"><h4>Ориентир в деньгах</h4><p>' + esc(r.money) + '</p></div>';
       }
       if (r.checks && r.checks.length) {
         html += '<div class="ai-report-section"><h4>Что проверить в CRM</h4><ul>' +
@@ -1054,7 +1023,6 @@
       }
       html += '<div class="ai-report-foot no-print">' +
         '<button type="button" class="btn ink btn-sm" data-action="print">Сохранить разбор в PDF</button>' +
-        '<span class="ai-provider">' + (provider === 'yandex' ? 'Модель: YandexGPT' : (provider === 'demo' ? 'Демо-режим: пример отчёта' : 'Модель ИИ')) + '</span>' +
       '</div>';
       reportEl.innerHTML = html;
       reportEl.hidden = false;
@@ -1070,7 +1038,8 @@
       var margin = $('#aiMargin').value.trim();
       var pain = $('#aiPain').value.trim();
       var name = $('#aiName').value.trim();
-      var contact = $('#aiContact').value.trim();
+      var phone = $('#aiPhone').value.trim();
+      var email = $('#aiEmail').value.trim();
       var consent = $('#aiConsent').checked;
       var consentAi = $('#aiConsentAi').checked;
 
@@ -1094,8 +1063,18 @@
         setStatus('Маржинальность — от 1 до 100%.', true);
         return;
       }
-      if (!name || !contact) {
-        setStatus('Укажите имя и контакт (Telegram, телефон или email).', true);
+      if (!name) {
+        setStatus('Укажите имя.', true);
+        return;
+      }
+      var phoneNorm = normalizePhoneInput(phone);
+      if (!phoneNorm) {
+        setStatus('Введите корректный российский номер, например +7 999 123-45-67.', true);
+        return;
+      }
+      var emailNorm = normalizeEmailInput(email);
+      if (!emailNorm) {
+        setStatus('Введите корректный email, например name@company.ru.', true);
         return;
       }
       if (!consent) {
@@ -1140,7 +1119,7 @@
         blocks: blocks,
         numbers: { leads: ln, deals: dn, avgCheck: cn, margin: mn },
         pain: pain,
-        contact: { name: name, contact: contact, consent: true },
+        contact: { name: name, phone: phoneNorm, email: emailNorm, consent: true },
         aiConsent: true,
         meta: { url: location.href, ts: new Date().toISOString() },
         website: honeypot
@@ -1183,20 +1162,12 @@
         .then(function (out) {
           clearTimeout(timer);
           var data = out.data || {};
-          if (out.res.ok && data.ok && data.report) {
-            showReport(data.report, data.provider);
+          if (out.res.ok && data.ok && data.emailSent) {
+            showEmailSent(data.message || 'Разбор отправлен на email.');
             form.hidden = true;
-            if (data.leadSaved === false) {
-              var warning = document.createElement('p');
-              warning.className = 'ai-warning';
-              warning.textContent = 'Разбор готов, но заявка не сохранилась. Напишите в Telegram, чтобы я увидел ваш контакт.';
-              reportEl.insertBefore(warning, reportEl.firstChild);
-            }
             setStatus('');
             markAiUsed();
-            track('ai_report');
-          } else if (data.leadSaved) {
-            setStatus(data.message || 'Заявка сохранена, но ИИ-разбор не подготовлен — я свяжусь с вами напрямую.', true);
+            track('ai_email_sent');
           } else {
             setStatus(data.message || 'Не удалось получить разбор. Попробуйте ещё раз или напишите в Telegram.', true);
           }
@@ -1304,12 +1275,56 @@
       funnel: 'Конверсия этапов и доля сделок с причиной отказа',
       base: 'Доля повторных продаж и маржа на клиента'
     };
-    var perDeal = (numbers && numbers.avgCheck && numbers.margin) ? numbers.avgCheck * numbers.margin / 100 : null;
-    var money = '';
-    if (numbers && numbers.leads && numbers.deals && numbers.avgCheck) {
-      var conv = Math.round((numbers.deals / numbers.leads) * 1000) / 10;
-      money = 'По вашим цифрам конверсия лида в сделку — ' + conv + '%. ';
-      if (perDeal) money += 'Одна сделка приносит ориентировочно ' + formatMoney(perDeal) + ' маржи; это сценарий, а не прогноз.';
+    var instMap = {
+      metrics: {
+        name: 'Дашборд из пяти показателей и глоссарий',
+        how: 'Собрать пять показателей на одной странице; для каждого — определение, формула, кто считает и какое решение принимается при отклонении.',
+        frequency: 'еженедельно, 20 минут',
+        owner: 'коммерческий директор',
+        firstStep: 'завтра выписать пять показателей и проверить, что все считают их одинаково',
+        metric: 'доля показателей с единой формулой и владельцем'
+      },
+      rhythm: {
+        name: 'Ежедневная 15-минутная планёрка с цифрами',
+        how: 'Каждый менеджер показывает три цифры за вчера и план на сегодня; РОП фиксирует отклонения и одно решение на каждого.',
+        frequency: 'каждый день в 9:30',
+        owner: 'РОП',
+        firstStep: 'завтра провести первую планёрку и зафиксировать пять дней подряд',
+        metric: 'доля менеджеров, показавших факт и план в цифрах'
+      },
+      marketing: {
+        name: 'Еженедельная сверка маркетинга и продаж по десяти лидам',
+        how: 'Маркетинг и продажи вместе разбирают десять лидов: откуда пришёл, что с ним сделали, почему не дошёл до встречи.',
+        frequency: 'каждую неделю, 30 минут',
+        owner: 'руководитель маркетинга и РОП',
+        firstStep: 'на этой неделе разобрать десять последних лидов',
+        metric: 'доля лидов с зафиксированной причиной отказа'
+      },
+      funnel: {
+        name: 'Регламент этапов и обязательное следующее действие',
+        how: 'Для каждого этапа — критерий выхода; у каждой активной сделки — следующее действие и дата. Проверять на еженедельной встрече.',
+        frequency: 'каждую неделю',
+        owner: 'РОП',
+        firstStep: 'проверить десять активных сделок на наличие следующего шага и срока',
+        metric: 'доля активных сделок со следующим действием и сроком'
+      },
+      base: {
+        name: 'ABC-сегментация и 30-дневный план возврата',
+        how: 'Разметить базу по активности и ценности; для сегмента A — план контактов на месяц с ответственным и метрикой возврата.',
+        frequency: 'ежемесячно',
+        owner: 'РОП или коммерческий директор',
+        firstStep: 'выделить десять клиентов A и назначить контакт на эту неделю',
+        metric: 'доля возвращённых клиентов из сегмента A'
+      }
+    };
+    var metrics = [];
+    if (numbers) {
+      if (numbers.leads != null) metrics.push({ label: 'Лиды за месяц', value: String(numbers.leads), formula: '' });
+      if (numbers.deals != null) metrics.push({ label: 'Закрытые сделки за месяц', value: String(numbers.deals), formula: '' });
+      if (numbers.leads && numbers.deals != null) {
+        var conv = Math.round((numbers.deals / numbers.leads) * 1000) / 10;
+        metrics.push({ label: 'Конверсия лида в сделку', value: String(conv).replace('.', ',') + '%', formula: numbers.deals + ' / ' + numbers.leads + ' × 100 = ' + String(conv).replace('.', ',') + '%' });
+      }
     }
     var evidence = [
       'Блок «' + block.b.title + '»: ' + block.score + ' из ' + block.max + ' — ' + BAND[block.band].toLowerCase() + '.'
@@ -1323,15 +1338,20 @@
       goalGap: 'Цель: ' + (goal || 'не указана') + '. Сначала проверьте, не является ли разрыв между целью и цифрами следствием ограничения в зоне «' + block.b.title.toLowerCase() + '», а не просто нехватки лидов.',
       mainConstraint: block.b.verdict[block.band] + ' Проверьте это ограничение первым: в ответах есть признаки, что именно оно сдерживает движение к цели.',
       constraintType: typeMap[key] || 'управленческое',
+      instrument: instMap[key] || instMap.rhythm,
+      metrics: metrics,
       evidence: evidence,
       hypotheses: (hypMap[key] || hypMap.metrics).map(function (h) {
         return { statement: h, metric: metricMap[key] || 'Метрика ограничения', check: 'Проверить за неделю на встречах/CRM' };
       }),
       weekPlan: r.actions.map(function (a, i) {
-        return { action: a, result: 'Есть артефакт и проверка на следующей встрече', owner: i === 0 ? 'Собственник и РОП' : 'РОП' };
+        return {
+          action: a,
+          how: 'Сделать по шагам и проверить на следующей встрече',
+          result: 'Есть артефакт и понятный следующий шаг',
+          owner: i === 0 ? 'Собственник и РОП' : 'РОП'
+        };
       }),
-      questions: qMap[key] || qMap.metrics,
-      money: money,
       checks: checkMap[key] || checkMap.metrics,
       dataGaps: ['Проверьте причины отказов и историю 10 последних сделок', 'Уточните цель в цифрах и срок']
     };
