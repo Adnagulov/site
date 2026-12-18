@@ -23,7 +23,7 @@
 2. Создайте для него **API-ключ** → `YANDEX_API_KEY`.
 3. Скопируйте **folder-id** (из URL консоли или настроек каталога) →
    `YANDEX_FOLDER_ID`.
-4. Модель по умолчанию — `yandexgpt-lite/latest` (можно поменять через
+4. Модель по умолчанию — `yandexgpt/latest` (YandexGPT Pro; можно поменять через
    `YANDEX_MODEL`).
 
 ### 3. Функция в Yandex Cloud Functions
@@ -49,7 +49,7 @@ bash deploy-yc.sh
 ```
 YANDEX_API_KEY=...
 YANDEX_FOLDER_ID=...
-YANDEX_MODEL=yandexgpt-lite/latest
+YANDEX_MODEL=yandexgpt/latest
 TELEGRAM_BOT_TOKEN=...
 TELEGRAM_CHAT_ID=...
 POSTBOX_FROM=robot@adnagulov.ru

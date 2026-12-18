@@ -1112,8 +1112,14 @@
           unknown: x.unknown
         };
       });
+      var weakQuestions = (r.weakItems || []).slice(0, 5).map(function (w) {
+        var opt = null;
+        w.q.options.forEach(function (o) { if (o.v === w.v) opt = o; });
+        return { question: w.q.text, answer: opt ? opt.t : (w.v === 0 ? 'Нет' : 'Частично'), action: w.q.action };
+      });
       var payload = {
         goal: goal,
+        weakQuestions: weakQuestions,
         headline: r.headline,
         summary: r.summary,
         answers: state.answers,
@@ -1142,7 +1148,7 @@
           busy = false;
           submit.disabled = false;
           markAiUsed();
-          track('ai_report');
+          track('audit_demo_report');
         }, 700);
         return;
       }
@@ -1170,6 +1176,7 @@
             form.hidden = true;
             setStatus('');
             markAiUsed();
+            track('ai_report');
             track('ai_email_sent');
           } else {
             setStatus(data.message || 'Не удалось получить разбор. Попробуйте ещё раз или напишите в Telegram.', true);

@@ -271,6 +271,8 @@ p{margin:0 0 14px}
 .related{margin-top:50px}
 .related-grid{gap:16px}
 .related-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:border-color .2s ease,transform .2s ease}
+.sec .related-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.sec .related-card{display:flex;flex-direction:column;gap:6px;text-decoration:none}
 .related-card:hover{transform:translateY(-2px);border-color:var(--line-2)}
 .related-tag{font-family:var(--font-mono);font-weight:400;letter-spacing:.06em;color:var(--accent);font-size:10.5px}
 .related-title{font-family:var(--font-display);font-weight:500;font-size:20px;line-height:1.2;letter-spacing:-.02em;color:var(--text)}
@@ -364,4 +366,28 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;color:var(--muted);f
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
+
+/* ——— cookie consent на внутренних страницах ——— */
+.adn-cookie{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:80;
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:space-between;
+  width:min(720px,calc(100vw - 32px));padding:18px 20px;border-radius:var(--radius);
+  background:var(--surface);color:var(--head-dim);border:1px solid var(--line-2);
+  box-shadow:var(--shadow);font-size:13px;line-height:1.55;
+}
+.adn-cookie p{margin:0;max-width:56ch}
+.adn-cookie a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.adn-cookie-actions{display:flex;gap:8px;flex:0 0 auto}
+.adn-cookie button{
+  min-height:40px;border:1px solid var(--line-2);border-radius:999px;background:transparent;color:var(--text);
+  padding:10px 17px;font:500 13px/1 var(--font-body);cursor:pointer;
+}
+.adn-cookie button:hover{border-color:var(--text)}
+.adn-cookie button.primary{background:var(--btn-bg);border-color:var(--btn-bg);color:var(--btn-ink)}
+.adn-cookie button.primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}
+@media(max-width:560px){
+  .adn-cookie{left:16px;right:16px;bottom:12px;transform:none;width:auto;display:block;padding:16px}
+  .adn-cookie-actions{margin-top:12px}
+  .adn-cookie button{flex:1}
 }
