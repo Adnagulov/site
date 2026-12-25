@@ -391,3 +391,9 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;color:var(--muted);f
   .adn-cookie-actions{margin-top:12px}
   .adn-cookie button{flex:1}
 }
+
+/* ——— сетка related из четырёх карточек (статьи + инструмент) ——— */
+.related-grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:640px){
+  .related-grid.four{grid-template-columns:1fr}
+}
